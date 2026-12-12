@@ -48,6 +48,7 @@ class CalculatorTests(unittest.TestCase):
     def test_scanner_progress_and_silent_import(self):
         check = subprocess.run(
             [sys.executable, "-c", "from calculator import calculate; calculate('2a')"],
+            check=False,
             cwd=Path(__file__).parent,
             timeout=3,
             capture_output=True,
@@ -60,3 +61,12 @@ class CalculatorTests(unittest.TestCase):
     def test_zero_division(self):
         with self.assertRaises(ZeroDivisionError):
             calculate("4/(5-5)")
+
+    def test_grouped_expressions_against_direct_arithmetic(self):
+        from random import Random
+
+        rng = Random(21)
+        for _ in range(250):
+            a, b, c, d = (rng.randint(-30, 30) for _ in range(4))
+            expr = f"- ({a} - {b}) * {c} + {d}"
+            self.assertEqual(calculate(expr), -(a - b) * c + d, expr)
