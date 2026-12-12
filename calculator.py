@@ -1,155 +1,89 @@
+"""A two-stack calculator for decimal arithmetic."""
+
+import operator
+import re
+
+NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+PRECEDENCE = {"+": 1, "-": 1, "*": 2, "/": 2, "neg": 3, "pos": 3}
+BINARY = {
+    "+": operator.add,
+    "-": operator.sub,
+    "*": operator.mul,
+    "/": operator.truediv,
+}
 
 
-#tokenizer
 def tokenize(expression: str):
-    i=0
-    tokens=[]
-   
-    while i<len(expression):
-        if expression[i] == "-" and (i == 0 or expression[i-1] in "+-*/("):
-            num="-"
-            i+=1
-            while i<len(expression) and (expression[i].isdigit() or expression[i] == "."):
-                num+=expression[i]
-                i+=1
-            tokens.append(num)
-            continue 
-        if expression[i]== " ":
-            i+=1
-            continue
-        elif expression[i] in "+-*/()":
-            tokens.append(expression[i])
-            i+=1
-        elif expression[i].isdigit():
-            num=""
-            while i<len(expression) and (expression[i].isdigit() or expression[i] == "."):
-                num+=expression[i]
-                i+=1
-            tokens.append(num)    
-            
-
-
+    tokens = []
+    i = 0
+    while i < len(expression):
+        char = expression[i]
+        if char.isspace():
+            i += 1
+        elif char in "+-*/()":
+            tokens.append(char)
+            i += 1
+        elif match := NUMBER.match(expression, i):
+            tokens.append(match.group())
+            i = match.end()
+        else:
+            raise ValueError(f"Unexpected character {char!r} at column {i + 1}")
     return tokens
-#doing the math
+
+
 def apply_operator(operators, values):
-    op = operators.pop()    # Get the last operator
-    right = values.pop()    # Right-hand side
-    left = values.pop()     # Left-hand side
+    op = operators.pop()
+    if op in ("pos", "neg"):
+        if op == "neg":
+            values[-1] = -values[-1]
+    else:
+        right = values.pop()
+        values[-1] = BINARY[op](values[-1], right)
 
-    if op == '+':
-        values.append(left + right)
-    elif op == '-':
-        values.append(left - right)
-    elif op == '*':
-        values.append(left * right)
-    elif op == '/':
-        values.append(left / right)
-#pushing the tokens into values or operators in order
+
 def evaluate(tokens):
-    values = []
-    operators = []
-    precedence = {'+': 1, '-': 1, '*': 2, '/': 2}
-    for token in tokens:
-        if token.replace('.', '', 1).lstrip('-').isdigit():
-            values.append(float(token))
-            # print("PUSH number to values:", token)
-        elif token in "+-*/":
-            while (operators and operators[-1] != '(' and precedence[operators[-1]] >= precedence[token]):
+    values, operators = [], []
+    need_value = True
+    for index, token in enumerate(tokens, 1):
+        if need_value:
+            if token in ("+", "-"):
+                # Keep consecutive prefix signs right-associative.
+                operators.append("neg" if token == "-" else "pos")
+            elif token == "(":
+                operators.append(token)
+            elif NUMBER.fullmatch(token) or (
+                token.startswith("-") and NUMBER.fullmatch(token[1:])
+            ):
+                values.append(float(token))
+                need_value = False
+            else:
+                raise ValueError(f"Expected a number or '(' at token {index}")
+        elif token in BINARY:
+            while operators and PRECEDENCE.get(operators[-1], 0) >= PRECEDENCE[token]:
                 apply_operator(operators, values)
-                print(values)
-            operators.append(token) 
-            
-        elif token =='(':
             operators.append(token)
+            need_value = True
         elif token == ")":
-            while operators and operators[-1] != "(": #until we hit the end of the bracket do the math
+            while operators and operators[-1] != "(":
                 apply_operator(operators, values)
-            operators.pop() #removing the "("
-        
-    return values[0]
+            if not operators:
+                raise ValueError(f"Unmatched ')' at token {index}")
+            operators.pop()
+        else:
+            raise ValueError(f"Expected an operator at token {index}")
 
-def calculate(expr):
-    tokens = tokenize(expr)
-    print("TOKENS:", tokens)
-    return evaluate(tokens)
-
-
-
-#tokenizer
-def tokenize(expression: str):
-    i=0
-    tokens=[]
-   
-    while i<len(expression):
-        if expression[i] == "-" and (i == 0 or expression[i-1] in "+-*/("):
-            num="-"
-            i+=1
-            while i<len(expression) and (expression[i].isdigit() or expression[i] == "."):
-                num+=expression[i]
-                i+=1
-            tokens.append(num)
-            continue 
-        if expression[i]== " ":
-            i+=1
-            continue
-        elif expression[i] in "+-*/()":
-            tokens.append(expression[i])
-            i+=1
-        elif expression[i].isdigit():
-            num=""
-            while i<len(expression) and (expression[i].isdigit() or expression[i] == "."):
-                num+=expression[i]
-                i+=1
-            tokens.append(num)    
-            
-
-
-    return tokens
-#doing the math
-def apply_operator(operators, values):
-    op = operators.pop()    # Get the last operator
-    right = values.pop()    # Right-hand side
-    left = values.pop()     # Left-hand side
-
-    if op == '+':
-        values.append(left + right)
-    elif op == '-':
-        values.append(left - right)
-    elif op == '*':
-        values.append(left * right)
-    elif op == '/':
-        values.append(left / right)
-#pushing the tokens into values or operators in order
-def evaluate(tokens):
-    values = []
-    operators = []
-    precedence = {'+': 1, '-': 1, '*': 2, '/': 2}
-    for token in tokens:
-        if token.replace('.', '', 1).lstrip('-').isdigit():
-            values.append(float(token))
-            # print("PUSH number to values:", token)
-        elif token in "+-*/":
-            while (operators and operators[-1] != '(' and precedence[operators[-1]] >= precedence[token]):
-                apply_operator(operators, values)
-                # print(values)
-            operators.append(token) 
-            
-        elif token =='(':
-            operators.append(token)
-        elif token == ")":
-            while operators and operators[-1] != "(": #until we hit the end of the bracket do the math
-                apply_operator(operators, values)
-            operators.pop() #removing the "("
-        
-
+    if need_value:
+        raise ValueError("Expected a number or '(' at end of expression")
+    if "(" in operators:
+        raise ValueError("Unclosed '('")
     while operators:
         apply_operator(operators, values)
-
     return values[0]
 
-def calculate(expr):
-    tokens = tokenize(expr)
-    print("TOKENS:", tokens)
-    return evaluate(tokens)
 
-print(calculate("(4 * 3)/(-2 + 2 * 2)"))  
+def calculate(expr):
+    return evaluate(tokenize(expr))
+
+
+if __name__ == "__main__":
+    print(calculate("(4 * 3)/(-2 + 2 * 2)"))
